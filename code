@@ -1,0 +1,59 @@
+// Obter o texto do nó anterior (CHATGPT)
+const mensagem = $item(0).$node["AI Agent"].json["output"];
+
+// Regex fornecidos
+const emojiRegex = /[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F1E0}-\u{1F1FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]+/gu;
+const regex = /(https?:\/\/[^\s]+|www\.[^\s]+|\b[\w.-]+@[a-zA-Z.-]+\.[a-zA-Z]{2,6}\b)|([^.0-9\s])(\.)(\s|$)|([^0-9\s])(\!)(\s|$)|([^0-9\s])(\?)(\s|$)/g;
+
+// Adicionar delimitadores para dividir a mensagem
+const result = mensagem.replace(regex, (match, p1, p2, p3, p4, p5, p6, p7, p8, p9) => {
+    if (p1) {
+        return p1; // Preserve URLs, e-mails ou domínios
+    }
+    if (p2 && p3 && p4) {
+        return p2 + p3 + '|'; // Adicione '|' após '.'
+    }
+    if (p5 && p6 && p7) {
+        return p5 + p6 + '|'; // Adicione '|' após '!'
+    }
+    if (p8 && p9) {
+        return p8 + p9 + '|'; // Adicione '|' após '?'
+    }
+    return match;
+});
+
+// Dividir a mensagem em partes com base nos delimitadores
+let splitMessages = result.split('|').map(msg => msg.trim()).filter(msg => msg.length > 0);
+
+// Ajustar lógica para preservar emojis no contexto
+splitMessages = splitMessages.flatMap(message => {
+    const parts = [];
+    let lastIndex = 0;
+    message.replace(emojiRegex, (emoji, index) => {
+        if (index > lastIndex) {
+            // Capturar texto antes do emoji
+            const beforeEmoji = message.slice(lastIndex, index).trim();
+            if (beforeEmoji) {
+                parts.push(beforeEmoji + emoji); // Junta texto com emoji
+            } else {
+                parts.push(emoji); // Apenas o emoji
+            }
+            lastIndex = index + emoji.length;
+        }
+    });
+    if (lastIndex < message.length) {
+        // Capturar texto restante após o último emoji
+        parts.push(message.slice(lastIndex).trim());
+    }
+    return parts.length ? parts : [message];
+});
+
+// Criar um output para cada mensagem dividida
+const resultItems = splitMessages.map(part => ({
+    json: {
+        output: part, // Nome do campo que será retornado
+    },
+}));
+
+// Retornar os múltiplos outputs
+return resultItems;
